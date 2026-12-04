@@ -77,7 +77,7 @@ describe('useReelProgress', () => {
   it('advances the step as the container scrolls past', () => {
     render(<Reel />)
     scrollTo(-VIEWPORT) // halfway through the pin distance
-    expect(step()).toBe('20')
+    expect(step()).toBe('24')
     scrollTo(-VIEWPORT * 2) // fully scrubbed
     expect(step()).toBe('40')
   })
@@ -98,7 +98,7 @@ describe('useReelProgress', () => {
     })
     expect(frames).toHaveLength(1)
     act(() => flushFrames())
-    expect(step()).toBe('20')
+    expect(step()).toBe('24')
   })
 
   it('stays off when the CSS leaves the stage unpinned, so the manual scrubber keeps the year', () => {
@@ -121,7 +121,7 @@ describe('useReelProgress', () => {
     expect(step()).toBe('none')
     rect = { top: -VIEWPORT, height: HEIGHT }
     emit('resize')
-    expect(step()).toBe('20')
+    expect(step()).toBe('24')
   })
 
   it('drops its listeners on unmount', () => {

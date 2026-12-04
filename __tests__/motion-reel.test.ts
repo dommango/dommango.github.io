@@ -29,9 +29,13 @@ describe('progressStep', () => {
     expect(progressStep(1, 41)).toBe(40)
   })
 
-  it('rounds to the nearest step so a year holds either side of it', () => {
-    expect(progressStep(0.5, 41)).toBe(20)
-    expect(progressStep(0.49, 41)).toBe(20)
+  it('uses equal-width bins', () => {
+    expect(progressStep(0.5, 41)).toBe(24)
+  })
+
+  it('holds the final step for the last REEL_END_HOLD share of progress', () => {
+    expect(progressStep(0.85, 41)).toBe(40)
+    expect(progressStep(0.8, 41)).toBeLessThan(40)
   })
 
   it('collapses to a single step when there is nothing to scrub', () => {
