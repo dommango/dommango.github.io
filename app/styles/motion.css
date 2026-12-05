@@ -9,9 +9,9 @@
    2. One-shot (`.is-in`, added by useInView) — plays once on entry. Its hidden
       start state applies only when scripting is on, so no-JS never sees blank
       content.
-   3. Scroll-driven stages (the Travel reel) and one-shot sequences written from
-      JS (the hero decode, the globe's canvas intro). Their CSS is fenced to
-      match the JS that drives them, so the two can never disagree.
+   3. One-shot sequences written from JS (the hero decode, the globe's canvas
+      intro). Their CSS is fenced to match the JS that drives them, so the two
+      can never disagree.
 
    Everything here animates transform, opacity or clip-path only — nothing that
    triggers layout, which is what keeps CLS at 0. All of it is fenced to
@@ -142,105 +142,6 @@
       transparent 9px
     );
     animation: portrait-scanline 1400ms var(--ease-inout) 200ms both;
-  }
-}
-
-/* ---- Travel: the pinned reel ------------------------------ *
- * A tall container with a sticky stage, so scrolling past the section scrubs
- * the year. useReelProgress reads the stage's computed position, so these
- * fences alone decide: with reduced motion, no JS or no sticky support the
- * stage is plain markup in normal flow and the manual
- * scrubber stays the control. The site has one breakpoint (900px) and the
- * reel's phone composition lives inside it, nested here rather than in a
- * breakpoint of its own. */
-@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
-  @supports (position: sticky) {
-    .travel-reel { height: 320vh; }
-    .travel-reel-stage {
-      position: sticky;
-      top: 0;
-      height: 100vh;
-      height: 100svh;
-      display: grid;
-      grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
-      align-items: center;
-      gap: var(--s-7);
-      overflow: hidden;
-    }
-    /* Both columns are explicitly row 1: auto-placement would otherwise read
-       the second column as a second row and overflow the stage. */
-    .travel-reel-stage .travel-map-wrap {
-      grid-area: 1 / 1;
-      margin-top: 0;
-    }
-    /* Right column: the year reads first, the bars grow underneath it. */
-    .travel-reel-stage .travel-grid {
-      grid-area: 1 / 2;
-      grid-template-columns: 1fr;
-      gap: var(--s-6);
-      margin-top: 0;
-    }
-    .travel-reel-stage .scrub {
-      order: -1;
-      border: 0;
-      padding: 0;
-    }
-    .travel-reel-stage .map-frame {
-      width: min(100%, 58vh);
-      margin-inline: auto;
-    }
-    .travel-reel-stage .scrub-year { font-size: clamp(64px, 8vw, 128px); }
-    /* Scroll is the scrubber while the stage is pinned. */
-    .travel-reel-stage .scrub-manual { display: none; }
-
-    @media (max-width: 900px) {
-      .travel-reel { height: 260vh; }
-      .travel-reel-stage {
-        grid-template-columns: 1fr;
-        /* The globe takes whatever height the year and the bars leave, so the
-           composition holds from a 667px phone to a tall one. */
-        grid-template-rows: auto minmax(0, 1fr) auto;
-        align-items: stretch;
-        gap: var(--s-4);
-        padding: var(--s-6) 0 var(--s-5);
-      }
-      /* Promotes the two-column grid's children to stage rows, so the globe can
-         sit between the year above it and the bars below. */
-      .travel-reel-stage .travel-grid { display: contents; }
-      .travel-reel-stage .scrub { grid-area: 1 / 1; order: 0; }
-      .travel-reel-stage .travel-map-wrap {
-        grid-area: 2 / 1;
-        display: flex;
-        flex-direction: column;
-        min-height: 0;
-      }
-      .travel-reel-stage .travel-map-frame {
-        flex: 1 1 auto;
-        min-height: 0;
-      }
-      .travel-reel-stage .map-frame {
-        width: 100%;
-        height: 100%;
-        aspect-ratio: auto;
-      }
-      .travel-reel-stage .scrub-year { font-size: 72px; }
-      .travel-reel-stage .travel-map-head {
-        justify-content: flex-end;
-        margin-bottom: var(--s-2);
-      }
-      .travel-reel-stage .travel-map-head .ds-eyebrow,
-      .travel-reel-stage .travel-map-cap { display: none; }
-      .travel-reel-stage .travel-map-frame { padding: var(--s-2); }
-      .travel-reel-stage .continent-row {
-        grid-template-columns: 92px 1fr 24px;
-        gap: var(--s-3);
-        padding: 4px 0;
-      }
-      /* "North America" must stay on one line here, or the bars grow a row
-         taller than the stage has left. */
-      .travel-reel-stage .continent-name { font-size: 11px; white-space: nowrap; }
-      .travel-reel-stage .continent-count { font-size: 11px; }
-    }
   }
 }
 
