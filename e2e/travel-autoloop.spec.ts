@@ -25,8 +25,16 @@ const recordYears = (page: Page) =>
     });
   }, YEAR);
 
-const slider = (page: Page) =>
-  page.getByRole("slider", { name: /countries first visited/i });
+// Retried: a fill that lands before hydration is reverted by React.
+const setYear = (page: Page, value: number) =>
+  expect(async () => {
+    await page
+      .getByRole("slider", { name: /countries first visited/i })
+      .fill(String(value));
+    await expect(page.locator(YEAR)).toHaveText(String(value), {
+      timeout: 500,
+    });
+  }).toPass();
 
 const seenYears = (page: Page) =>
   page.evaluate(() => (window as unknown as { __years: number[] }).__years);
@@ -115,8 +123,7 @@ test.describe("Travel map, auto-looping", () => {
     await expect(page.getByRole("button", { name: /stop/i })).toBeVisible();
 
     const chosen = FIRST_YEAR + 5;
-    await slider(page).fill(String(chosen));
-    await expect(page.locator(YEAR)).toHaveText(String(chosen));
+    await setYear(page, chosen);
     await expect(page.getByRole("button", { name: /play/i })).toBeVisible();
 
     await page.waitForTimeout(600);
@@ -169,8 +176,7 @@ test.describe("Travel map, controls on screen but map below the fold", () => {
     page,
   }) => {
     const chosen = FIRST_YEAR + 5;
-    await slider(page).fill(String(chosen));
-    await expect(page.locator(YEAR)).toHaveText(String(chosen));
+    await setYear(page, chosen);
     await page.getByRole("button", { name: /play/i }).click();
 
     // The map is still below the fold, so the loop holds its place...
@@ -203,13 +209,7 @@ test.describe("Travel map with reduced motion", () => {
   test("Play makes a single pass and stops at the last year", async ({
     page,
   }) => {
-    // Retried: a fill that lands before hydration is reverted by React.
-    await expect(async () => {
-      await slider(page).fill(String(LAST_YEAR - 2));
-      await expect(page.locator(YEAR)).toHaveText(String(LAST_YEAR - 2), {
-        timeout: 500,
-      });
-    }).toPass();
+    await setYear(page, LAST_YEAR - 2);
 
     await recordYears(page);
     await page.getByRole("button", { name: /play/i }).click();
