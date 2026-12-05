@@ -13,9 +13,10 @@ export function useVisible<T extends Element>(rootMargin = '0px') {
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    const io = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), {
-      rootMargin,
-    })
+    const io = new IntersectionObserver(
+      (entries) => setVisible(entries[entries.length - 1].isIntersecting),
+      { rootMargin }
+    )
     io.observe(el)
     return () => io.disconnect()
   }, [rootMargin])

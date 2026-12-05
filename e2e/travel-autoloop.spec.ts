@@ -5,10 +5,41 @@ const { countries } = getTravelData();
 const [FIRST_YEAR, LAST_YEAR] = yearBounds(countries);
 
 const MAP_WRAP = "#travel .travel-map-wrap";
+const SCRUB = "#travel .scrub";
 const YEAR = "#travel .scrub-year";
 
 const year = (page: Page) =>
   page.locator(YEAR).textContent().then((text) => Number(text));
+
+// Every year the loop lands on is only on screen for ~260ms, so sampling it
+// with a poll can step right over one. Record each change as it happens.
+const recordYears = (page: Page) =>
+  page.evaluate((selector) => {
+    const el = document.querySelector(selector)!;
+    const seen = [Number(el.textContent)];
+    (window as unknown as { __years: number[] }).__years = seen;
+    new MutationObserver(() => seen.push(Number(el.textContent))).observe(el, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+  }, YEAR);
+
+const seenYears = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __years: number[] }).__years);
+
+// Resolves once the year has held still for longer than one loop tick, so a
+// tick already in flight when the loop was paused cannot be mistaken for it.
+const settledYear = async (page: Page) => {
+  await expect
+    .poll(async () => {
+      const before = await year(page);
+      await page.waitForTimeout(400);
+      return before === (await year(page));
+    })
+    .toBe(true);
+  return year(page);
+};
 
 test.describe("Travel map, auto-looping", () => {
   test.beforeEach(async ({ page }) => {
@@ -42,12 +73,16 @@ test.describe("Travel map, auto-looping", () => {
     // has to wrap around to the first rather than stop.
     expect(await year(page)).toBe(LAST_YEAR);
 
+    await recordYears(page);
     await page.locator(MAP_WRAP).scrollIntoViewIfNeeded();
-    await expect.poll(() => year(page), { timeout: 5000 }).toBe(FIRST_YEAR);
-    // And the loop keeps running rather than stopping at the wrap.
-    await expect
-      .poll(() => year(page), { timeout: 5000 })
-      .toBeGreaterThan(FIRST_YEAR);
+    await expect.poll(async () => (await seenYears(page)).length).toBeGreaterThan(2);
+
+    // Wrapped to the first year, then kept running rather than stopping there.
+    expect((await seenYears(page)).slice(0, 3)).toEqual([
+      LAST_YEAR,
+      FIRST_YEAR,
+      FIRST_YEAR + 1,
+    ]);
   });
 
   test("pauses once scrolled off screen and resumes once back in view", async ({
@@ -59,7 +94,7 @@ test.describe("Travel map, auto-looping", () => {
       .not.toBe(LAST_YEAR);
 
     await page.evaluate(() => window.scrollTo(0, 0));
-    const paused = await year(page);
+    const paused = await settledYear(page);
     await page.waitForTimeout(600);
     // Off screen: the year the loop landed on holds still.
     expect(await year(page)).toBe(paused);
@@ -86,6 +121,51 @@ test.describe("Travel map, auto-looping", () => {
 
     await page.waitForTimeout(600);
     expect(await year(page)).toBe(chosen);
+  });
+});
+
+test.describe("Travel map, controls on screen but map below the fold", () => {
+  test.use({ viewport: { width: 390, height: 700 } });
+
+  test.beforeEach(async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/");
+    // Single column on a phone: the scrub panel sits just above the map. Size
+    // the viewport to end right below the panel so only the controls fit.
+    const scrubBottom = await page.locator(SCRUB).evaluate((el) => {
+      el.scrollIntoView({ block: "start" });
+      return el.getBoundingClientRect().bottom;
+    });
+    await page.setViewportSize({ width: 390, height: Math.ceil(scrubBottom) + 1 });
+    await page
+      .locator(SCRUB)
+      .evaluate((el) => el.scrollIntoView({ block: "start" }));
+    // Precondition: the scrub panel is on screen and the map wrap is not.
+    expect(
+      await page
+        .locator(MAP_WRAP)
+        .evaluate((el) => el.getBoundingClientRect().top >= window.innerHeight),
+    ).toBe(true);
+  });
+
+  test("Play drives the loop and Stop holds it", async ({ page }) => {
+    await recordYears(page);
+    await page.getByRole("button", { name: /play/i }).click();
+    await expect(page.getByRole("button", { name: /stop/i })).toBeVisible();
+
+    await expect.poll(async () => (await seenYears(page)).length).toBeGreaterThan(2);
+    // Starts over from the first year, since the default is the last.
+    expect((await seenYears(page)).slice(0, 3)).toEqual([
+      LAST_YEAR,
+      FIRST_YEAR,
+      FIRST_YEAR + 1,
+    ]);
+
+    await page.getByRole("button", { name: /stop/i }).click();
+    await expect(page.getByRole("button", { name: /play/i })).toBeVisible();
+    const stopped = await settledYear(page);
+    await page.waitForTimeout(600);
+    expect(await year(page)).toBe(stopped);
   });
 });
 

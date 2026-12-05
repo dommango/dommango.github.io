@@ -3,9 +3,10 @@
 // Travel — brutalist continent bars and the real interactive globe, driven by
 // a manual year slider plus a Play/Stop timer (nextPlayState) that loops
 // through every year. Play starts on its own once the map scrolls into view,
-// pausing off screen and resuming on return; touching the slider or Stop takes
-// control back. Without motion (or without JS) nothing auto-plays — the
-// static map and slider are the only controls, as always.
+// pausing off screen and resuming on return; touching the slider, Stop or Play
+// takes control, after which the visitor's own Play/Stop state rules. Without
+// motion (or without JS) nothing auto-plays — the static map and slider are
+// the only controls, as always.
 import { useCallback, useEffect, useState, type CSSProperties } from 'react'
 import dynamic from 'next/dynamic'
 import {
@@ -16,7 +17,6 @@ import {
   type Country,
   type FlightRoute,
 } from '@/lib/content/travel'
-import { focusLonLat } from '@/components/travel/globe-geometry'
 import { prefersReducedMotion } from '@/components/travel/globe-timing'
 import { BinaryRule } from './BinaryRule'
 import { CountUp } from './CountUp'
@@ -60,14 +60,11 @@ export function Travel({
   const [showFlights, setShowFlights] = useState(true)
   const [min, max] = yearBounds(countries)
   const [year, setYear] = useState(max)
-  // The Play/Stop button's own intent, used directly once a visitor has
-  // taken control (or always, under reduced motion).
+  // Once a visitor touches the slider, Stop or Play (or always, under reduced
+  // motion), playback is theirs: `manualPlaying` alone decides it. Until then
+  // the map being on screen drives the auto-loop.
+  const [controlled, setControlled] = useState(() => prefersReducedMotion())
   const [manualPlaying, setManualPlaying] = useState(false)
-  // Whether visibility is allowed to start/stop playback on its own. Stays
-  // true until a visitor takes control via the slider or Stop; Play sets it
-  // back so the auto-loop resumes.
-  const [autoActive, setAutoActive] = useState(true)
-  const [reducedMotion] = useState(() => prefersReducedMotion())
   const { ref: listRef, inView: listInView } = useInView<HTMLUListElement>()
   const { ref: mapRef, inView: mapInView } = useInView<HTMLDivElement>()
   const { ref: mapNearRef, inView: mapNear } = useInView<HTMLDivElement>(GLOBE_PRELOAD_MARGIN)
@@ -82,16 +79,12 @@ export function Travel({
     [mapNearRef, mapVisRef]
   )
 
-  // Visibility drives playback on its own until a visitor takes control (or
-  // always, under reduced motion, where there is no auto-loop to drive it).
-  const playing = reducedMotion ? manualPlaying : autoActive ? mapVisible : manualPlaying
+  const playing = controlled ? manualPlaying : mapVisible
 
   const bars = buildContinentBars(countries, year)
   const visible = countriesUpTo(countries, year)
   const continentsVisible = new Set(visible.map((c) => c.continent)).size
   const newThisYear = countries.filter((c) => c.firstVisited === year)
-  // The globe swings to the first country of the year while the loop plays.
-  const focus = playing ? focusLonLat(newThisYear[0]) : undefined
 
   useEffect(() => {
     if (!playing) return
@@ -151,7 +144,7 @@ export function Travel({
               step={1}
               value={year}
               onChange={(e) => {
-                setAutoActive(false)
+                setControlled(true)
                 setManualPlaying(false)
                 setYear(Number(e.target.value))
               }}
@@ -165,8 +158,7 @@ export function Travel({
                 const next = nextPlayState({ year, playing }, min, max)
                 setYear(next.year)
                 setManualPlaying(next.playing)
-                // Stop takes control (autoActive off); Play resumes the loop.
-                setAutoActive(next.playing)
+                setControlled(true)
               }}
             >
               <span aria-hidden="true">{playing ? '■' : '▶'}</span> {playing ? 'Stop' : 'Play'}
@@ -210,7 +202,6 @@ export function Travel({
               showFlights={showFlights}
               selectedYear={year}
               drawIn={mapInView}
-              focus={focus}
             />
           ) : (
             <GlobePlaceholder />
