@@ -1,12 +1,12 @@
 'use client'
 
 // Travel — brutalist continent bars and the real interactive globe, driven by
-// a manual year slider plus a Play/Stop timer (nextPlayState) that loops
-// through every year. Play starts on its own once the map scrolls into view,
-// pausing off screen and resuming on return; touching the slider, Stop or Play
-// takes control, after which the visitor's own Play/Stop state rules. Without
-// motion (or without JS) nothing auto-plays — the static map and slider are
-// the only controls, as always.
+// a manual year slider plus a Play/Stop timer (nextPlayState). Play starts on
+// its own once the map scrolls into view and loops through every year,
+// pausing off screen and resuming on return; Stop or the slider takes control
+// until Play re-arms the same in-view loop. Under reduced motion (and without
+// JS) nothing auto-plays — the slider is the control, and Play is a single
+// manual pass that stops at the last year, as always.
 import { useCallback, useEffect, useState, type CSSProperties } from 'react'
 import dynamic from 'next/dynamic'
 import {
@@ -60,11 +60,10 @@ export function Travel({
   const [showFlights, setShowFlights] = useState(true)
   const [min, max] = yearBounds(countries)
   const [year, setYear] = useState(max)
-  // Once a visitor touches the slider, Stop or Play (or always, under reduced
-  // motion), playback is theirs: `manualPlaying` alone decides it. Until then
-  // the map being on screen drives the auto-loop.
-  const [controlled, setControlled] = useState(() => prefersReducedMotion())
-  const [manualPlaying, setManualPlaying] = useState(false)
+  // Whether playback is wanted. Armed from the start when motion is allowed
+  // (the auto-loop); the slider and Stop clear it, Play sets it.
+  const [loops] = useState(() => !prefersReducedMotion())
+  const [wantsPlay, setWantsPlay] = useState(loops)
   const { ref: listRef, inView: listInView } = useInView<HTMLUListElement>()
   const { ref: mapRef, inView: mapInView } = useInView<HTMLDivElement>()
   const { ref: mapNearRef, inView: mapNear } = useInView<HTMLDivElement>(GLOBE_PRELOAD_MARGIN)
@@ -79,7 +78,9 @@ export function Travel({
     [mapNearRef, mapVisRef]
   )
 
-  const playing = controlled ? manualPlaying : mapVisible
+  // The loop only runs while the map is on screen; a reduced-motion visitor's
+  // manual Play has no loop to pause.
+  const playing = wantsPlay && (!loops || mapVisible)
 
   const bars = buildContinentBars(countries, year)
   const visible = countriesUpTo(countries, year)
@@ -89,10 +90,12 @@ export function Travel({
   useEffect(() => {
     if (!playing) return
     const id = setTimeout(() => {
-      setYear((y) => (y >= max ? min : y + 1))
+      if (year < max) setYear(year + 1)
+      else if (loops) setYear(min)
+      else setWantsPlay(false)
     }, PLAY_INTERVAL_MS)
     return () => clearTimeout(id)
-  }, [playing, year, min, max])
+  }, [playing, loops, year, min, max])
 
   return (
     <section id="travel" className="travel section">
@@ -144,8 +147,7 @@ export function Travel({
               step={1}
               value={year}
               onChange={(e) => {
-                setControlled(true)
-                setManualPlaying(false)
+                setWantsPlay(false)
                 setYear(Number(e.target.value))
               }}
               aria-label="Show countries first visited up to this year"
@@ -157,8 +159,7 @@ export function Travel({
               onClick={() => {
                 const next = nextPlayState({ year, playing }, min, max)
                 setYear(next.year)
-                setManualPlaying(next.playing)
-                setControlled(true)
+                setWantsPlay(next.playing)
               }}
             >
               <span aria-hidden="true">{playing ? '■' : '▶'}</span> {playing ? 'Stop' : 'Play'}

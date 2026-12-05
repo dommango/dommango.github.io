@@ -25,6 +25,9 @@ const recordYears = (page: Page) =>
     });
   }, YEAR);
 
+const slider = (page: Page) =>
+  page.getByRole("slider", { name: /countries first visited/i });
+
 const seenYears = (page: Page) =>
   page.evaluate(() => (window as unknown as { __years: number[] }).__years);
 
@@ -111,16 +114,30 @@ test.describe("Travel map, auto-looping", () => {
     await page.locator(MAP_WRAP).scrollIntoViewIfNeeded();
     await expect(page.getByRole("button", { name: /stop/i })).toBeVisible();
 
-    const slider = page.getByRole("slider", {
-      name: /countries first visited/i,
-    });
     const chosen = FIRST_YEAR + 5;
-    await slider.fill(String(chosen));
+    await slider(page).fill(String(chosen));
     await expect(page.locator(YEAR)).toHaveText(String(chosen));
     await expect(page.getByRole("button", { name: /play/i })).toBeVisible();
 
     await page.waitForTimeout(600);
     expect(await year(page)).toBe(chosen);
+  });
+
+  test("Stop takes control and stays stopped when the map leaves and returns", async ({
+    page,
+  }) => {
+    await page.locator(MAP_WRAP).scrollIntoViewIfNeeded();
+    const stop = page.getByRole("button", { name: /stop/i });
+    await expect(stop).toBeVisible();
+    // dispatchEvent: a real click could scroll the map out of view first.
+    await stop.dispatchEvent("click");
+    await expect(page.getByRole("button", { name: /play/i })).toBeVisible();
+    const stopped = await settledYear(page);
+
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.locator(MAP_WRAP).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(600);
+    expect(await year(page)).toBe(stopped);
   });
 });
 
@@ -148,24 +165,24 @@ test.describe("Travel map, controls on screen but map below the fold", () => {
     ).toBe(true);
   });
 
-  test("Play drives the loop and Stop holds it", async ({ page }) => {
-    await recordYears(page);
+  test("Play re-arms the loop, which still waits for the map to be in view", async ({
+    page,
+  }) => {
+    const chosen = FIRST_YEAR + 5;
+    await slider(page).fill(String(chosen));
+    await expect(page.locator(YEAR)).toHaveText(String(chosen));
     await page.getByRole("button", { name: /play/i }).click();
-    await expect(page.getByRole("button", { name: /stop/i })).toBeVisible();
 
-    await expect.poll(async () => (await seenYears(page)).length).toBeGreaterThan(2);
-    // Starts over from the first year, since the default is the last.
-    expect((await seenYears(page)).slice(0, 3)).toEqual([
-      LAST_YEAR,
-      FIRST_YEAR,
-      FIRST_YEAR + 1,
-    ]);
-
-    await page.getByRole("button", { name: /stop/i }).click();
-    await expect(page.getByRole("button", { name: /play/i })).toBeVisible();
-    const stopped = await settledYear(page);
+    // The map is still below the fold, so the loop holds its place...
     await page.waitForTimeout(600);
-    expect(await year(page)).toBe(stopped);
+    expect(await year(page)).toBe(chosen);
+
+    // ...and picks up from there once the map scrolls into view.
+    await recordYears(page);
+    await page.locator(MAP_WRAP).scrollIntoViewIfNeeded();
+    await expect.poll(async () => (await seenYears(page)).length).toBeGreaterThan(1);
+    expect((await seenYears(page)).slice(0, 2)).toEqual([chosen, chosen + 1]);
+    await expect(page.getByRole("button", { name: /stop/i })).toBeVisible();
   });
 });
 
@@ -180,6 +197,31 @@ test.describe("Travel map with reduced motion", () => {
     await page.waitForTimeout(600);
 
     expect(await year(page)).toBe(LAST_YEAR);
+    await expect(page.getByRole("button", { name: /play/i })).toBeVisible();
+  });
+
+  test("Play makes a single pass and stops at the last year", async ({
+    page,
+  }) => {
+    // Retried: a fill that lands before hydration is reverted by React.
+    await expect(async () => {
+      await slider(page).fill(String(LAST_YEAR - 2));
+      await expect(page.locator(YEAR)).toHaveText(String(LAST_YEAR - 2), {
+        timeout: 500,
+      });
+    }).toPass();
+
+    await recordYears(page);
+    await page.getByRole("button", { name: /play/i }).click();
+    await expect.poll(async () => (await seenYears(page)).length).toBeGreaterThan(2);
+    await page.waitForTimeout(600);
+
+    // No wrap back to the first year: the pass ends where the data does.
+    expect(await seenYears(page)).toEqual([
+      LAST_YEAR - 2,
+      LAST_YEAR - 1,
+      LAST_YEAR,
+    ]);
     await expect(page.getByRole("button", { name: /play/i })).toBeVisible();
   });
 });
