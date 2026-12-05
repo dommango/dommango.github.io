@@ -32,8 +32,7 @@ all data loaded at build time) · GitHub Pages deploy via `.github/workflows/dep
   `var(--rule)`, `var(--s-N)`, `var(--font-*)`) in `app/globals.css` — that's what makes all three
   themes (Gold/Oxblood/High Contrast) work via `[data-accent]`/`[data-contrast]`. The landing
   (`.brutalist-root`) is dark-only by design and shadows the legacy `:root` light block. One
-  responsive breakpoint, `@media (max-width: 900px)` at the bottom of globals.css (the reel's
-  phone layout reuses it in `app/styles/motion.css`) — new grids
+  responsive breakpoint, `@media (max-width: 900px)` at the bottom of globals.css — new grids
   aren't automatic. Structure convention: `.section` > `<BinaryRule/>` > `.*-head`, order matters
   (adjacent-sibling rule supplies top margin). `BinaryRule`'s `seed` prop drives a deterministic
   PRNG for hydration safety, not aesthetics — give new sections an unused seed.
