@@ -1,26 +1,15 @@
 {
-  "lastUpdated": "2026-12-10T12:00:10.418Z",
+  "lastUpdated": "2026-12-11T08:43:09.276Z",
   "period": {
-    "start": "2026-12-03",
-    "end": "2026-12-10"
+    "start": "2026-12-04",
+    "end": "2026-12-11"
   },
   "summary": {
-    "pageViews": 8,
+    "pageViews": 0,
     "uniqueVisitors": 0,
     "bounceRate": 0
   },
-  "topPages": [
-    {
-      "path": "/",
-      "views": 6,
-      "visitors": 6
-    },
-    {
-      "path": "/assets/Dominic_Mangonon_Resume.pdf",
-      "views": 2,
-      "visitors": 2
-    }
-  ],
+  "topPages": [],
   "trafficSources": [],
   "dailyStats": []
 }
