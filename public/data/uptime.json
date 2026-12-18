@@ -1,13 +1,13 @@
 {
-  "lastUpdated": "2026-12-18T17:04:37.493Z",
+  "lastUpdated": "2026-12-18T21:25:17.460Z",
   "monitors": [
     {
       "name": "dommango.github.io",
       "url": "https://dommango.github.io",
       "status": "up",
       "uptimePercentage": 100,
-      "avgResponseTime": 8,
-      "lastCheckTime": "2026-12-17T17:05:00.000Z"
+      "avgResponseTime": 94,
+      "lastCheckTime": "2026-12-17T21:30:00.000Z"
     }
   ],
   "incidents": []
