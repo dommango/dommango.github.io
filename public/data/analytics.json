@@ -1,21 +1,15 @@
 {
-  "lastUpdated": "2026-12-18T21:25:16.599Z",
+  "lastUpdated": "2026-12-19T03:03:11.740Z",
   "period": {
-    "start": "2026-12-11",
-    "end": "2026-12-18"
+    "start": "2026-12-12",
+    "end": "2026-12-19"
   },
   "summary": {
-    "pageViews": 2,
+    "pageViews": 0,
     "uniqueVisitors": 0,
     "bounceRate": 0
   },
-  "topPages": [
-    {
-      "path": "/",
-      "views": 2,
-      "visitors": 2
-    }
-  ],
+  "topPages": [],
   "trafficSources": [],
   "dailyStats": []
 }
